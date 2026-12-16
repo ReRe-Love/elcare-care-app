@@ -2,7 +2,7 @@
 
 Use this document when an AI cannot clone GitHub. Paste this file + the prompt at the bottom into the other chat.
 
-Repo: https://github.com/Quittance-Labs/Quittance0
+Repo: https://github.com/Elcare-care/elcare-care-app
 Stack: Next.js 14 frontend + Express/TS MVP backend + Stellar Horizon (no smart contracts in MVP).
 
 ---
