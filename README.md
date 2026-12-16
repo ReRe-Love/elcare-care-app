@@ -221,6 +221,72 @@ This read-only check verifies Node.js engine compatibility, project structure, t
 ## Postgres persistence (optional)
 
 Use this path when invoices must survive a backend restart. Identity is still the
+
+## Compact CLI Command Map
+
+A quick-reference map of the main CLI workflows, scripts, and API commands organized by category. All commands are grounded in the repository's existing scripts and API routes.
+
+### Debug
+
+| Command | Description |
+|---------|-------------|
+| `cd backend && npm run diagnostics` | Run read-only environment diagnostics (Node version, project structure, env config, Horizon reachability). See [docs/diagnostics.md](./docs/diagnostics.md). |
+| `npx tsx scripts/diagnostics.ts` | Run diagnostics from repository root. |
+| `npm run auth:stale` | Mark expired authorization grants past grace as cleaned (in-memory, prints audit events). |
+| `cd backend && npm run db:validate` | Validate database schema and restore snapshot. |
+| `cd backend && npm run db:validate-snapshot` | Validate database snapshot restore. |
+| `cd backend && npm run release:check` | Check release readiness (typecheck + gate). |
+| `cd backend && npm run errors:catalog` | Generate error catalog. |
+
+### Audit
+
+| Command | Description |
+|---------|-------------|
+| `cd backend && npm test` | Run unit + scoping + parity tests (covers both in-memory and PostgreSQL adapters). |
+| `cd backend && npm run evidence:pack` | Generate the evidence pack for reviewer review. |
+| `cd backend && npm run evidence:check` | Check evidence pack consistency. |
+| `GET /api/audit/events` | Query audit events across invoices, filtered by type and time. |
+| `GET /api/audit/export` | Stream a full audit export as a downloadable document. |
+| `GET /ops/config` | Retrieve audited runtime configuration. |
+| `GET /ops/health` | Maintainer summary of unresolved failures and drift. |
+
+### Session (Impersonation)
+
+| Command | Description |
+|---------|-------------|
+| `cd backend && npm run auth:stale` | Start/maintainer impersonation session workflow (see script). |
+| `POST /ops/impersonation` | Start a scoped, time-limited maintainer impersonation session. |
+| `POST /ops/impersonation/end` | Close a maintainer impersonation session. |
+| `GET /ops/impersonation` | List active support impersonation sessions / read the banner state. |
+| `GET /api/invoices?sellerPublicKey=G...` | Dashboard-scoped invoice queries (wallet-scoped). |
+
+### Auth-Debug (Capability Tokens)
+
+| Command | Description |
+|---------|-------------|
+| `cd backend && npm run typecheck` | TypeScript compile check (no emit). |
+| `GET /ops/capabilities` | Issue a capability token for sensitive admin actions (requires `CAPABILITY_TOKEN_SECRET`). |
+| `PUT /ops/config/feature-flags/:flag` | Set or clear a feature-flag override (requires X-Capability-Token). |
+| `GET /ops/config` | Retrieve audited runtime configuration. |
+
+### Protocol (Stellar Network)
+
+| Command | Description |
+|---------|-------------|
+| `cd backend && npm run journey:monitor` | Run the synthetic journey monitor for critical workflows. |
+| `recovery check` | `npm run recovery:check -- --recovery --check` run incident recovery checks. |
+| `STELLAR_NETWORK=TESTNET` / `STELLAR_NETWORK=PUBLIC` | Network environment (validated in `backend/src/config/stellar.ts`). |
+| `STELLAR_HORIZON_URL` | Horizon URL auto-resolves: TESTNET → `https://horizon-testnet.stellar.org`, PUBLIC → `https://horizon.stellar.org`. |
+| `npm run db:seed` | Seed database with sample invoices for two demo wallets. |
+| `npm run db:migrate` | Apply database schema (idempotent, safe to re-run). |
+
+---
+
+Use this map to quickly locate the right command for debugging, auditing, session management, auth debugging, and protocol workflows without scanning the full README.
+
+## Postgres persistence (optional)
+
+Use this path when invoices must survive a backend restart. Identity is still the
 connected Freighter wallet: every invoice is stored under its `seller_public_key`,
 and list/stats endpoints only return the requesting wallet's invoices.
 
@@ -476,6 +542,72 @@ _(See the full environment matrix in the README above.)_
 ---
 
 ### Postgres persistence (optional)
+
+Use this path when invoices must survive a backend restart. Identity is still the
+
+## Compact CLI Command Map
+
+A quick-reference map of the main CLI workflows, scripts, and API commands organized by category. All commands are grounded in the repository's existing scripts and API routes.
+
+### Debug
+
+| Command | Description |
+|---------|-------------|
+| `cd backend && npm run diagnostics` | Run read-only environment diagnostics (Node version, project structure, env config, Horizon reachability). See [docs/diagnostics.md](./docs/diagnostics.md). |
+| `npx tsx scripts/diagnostics.ts` | Run diagnostics from repository root. |
+| `npm run auth:stale` | Mark expired authorization grants past grace as cleaned (in-memory, prints audit events). |
+| `cd backend && npm run db:validate` | Validate database schema and restore snapshot. |
+| `cd backend && npm run db:validate-snapshot` | Validate database snapshot restore. |
+| `cd backend && npm run release:check` | Check release readiness (typecheck + gate). |
+| `cd backend && npm run errors:catalog` | Generate error catalog. |
+
+### Audit
+
+| Command | Description |
+|---------|-------------|
+| `cd backend && npm test` | Run unit + scoping + parity tests (covers both in-memory and PostgreSQL adapters). |
+| `cd backend && npm run evidence:pack` | Generate the evidence pack for reviewer review. |
+| `cd backend && npm run evidence:check` | Check evidence pack consistency. |
+| `GET /api/audit/events` | Query audit events across invoices, filtered by type and time. |
+| `GET /api/audit/export` | Stream a full audit export as a downloadable document. |
+| `GET /ops/config` | Retrieve audited runtime configuration. |
+| `GET /ops/health` | Maintainer summary of unresolved failures and drift. |
+
+### Session (Impersonation)
+
+| Command | Description |
+|---------|-------------|
+| `cd backend && npm run auth:stale` | Start/maintainer impersonation session workflow (see script). |
+| `POST /ops/impersonation` | Start a scoped, time-limited maintainer impersonation session. |
+| `POST /ops/impersonation/end` | Close a maintainer impersonation session. |
+| `GET /ops/impersonation` | List active support impersonation sessions / read the banner state. |
+| `GET /api/invoices?sellerPublicKey=G...` | Dashboard-scoped invoice queries (wallet-scoped). |
+
+### Auth-Debug (Capability Tokens)
+
+| Command | Description |
+|---------|-------------|
+| `cd backend && npm run typecheck` | TypeScript compile check (no emit). |
+| `GET /ops/capabilities` | Issue a capability token for sensitive admin actions (requires `CAPABILITY_TOKEN_SECRET`). |
+| `PUT /ops/config/feature-flags/:flag` | Set or clear a feature-flag override (requires X-Capability-Token). |
+| `GET /ops/config` | Retrieve audited runtime configuration. |
+
+### Protocol (Stellar Network)
+
+| Command | Description |
+|---------|-------------|
+| `cd backend && npm run journey:monitor` | Run the synthetic journey monitor for critical workflows. |
+| `recovery check` | `npm run recovery:check -- --recovery --check` run incident recovery checks. |
+| `STELLAR_NETWORK=TESTNET` / `STELLAR_NETWORK=PUBLIC` | Network environment (validated in `backend/src/config/stellar.ts`). |
+| `STELLAR_HORIZON_URL` | Horizon URL auto-resolves: TESTNET → `https://horizon-testnet.stellar.org`, PUBLIC → `https://horizon.stellar.org`. |
+| `npm run db:seed` | Seed database with sample invoices for two demo wallets. |
+| `npm run db:migrate` | Apply database schema (idempotent, safe to re-run). |
+
+---
+
+Use this map to quickly locate the right command for debugging, auditing, session management, auth debugging, and protocol workflows without scanning the full README.
+
+## Postgres persistence (optional)
 
 Use this path when invoices must survive a backend restart. Identity is still the connected Freighter wallet: every invoice is stored under its `seller_public_key`, and list/stats endpoints only return the requesting wallet's invoices.
 
