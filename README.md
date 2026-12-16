@@ -159,8 +159,8 @@ Only use your public `G...` address with Friendbot. Never paste a secret key or 
 Follow these steps from a fresh clone. Use **two terminals** so the backend and frontend can run at the same time.
 
 ```bash
-git clone https://github.com/Kappa16/Quittance0.git
-cd Quittance0
+git clone https://github.com/Elcare-care/elcare-care-app.git
+cd elcare-care-app
 ```
 
 ### 1) Backend API
@@ -363,18 +363,253 @@ DEPLOY_API_URL=https://YOUR-API-HOST/api node scripts/deploy-smoke.mjs
 The smoke command creates one tiny in-memory XLM invoice, reads it back, and
 checks health/readiness. It never simulates or submits a Stellar payment.
 
-### Safe deploy order
+## Contributor Onboarding Checklist  ✨  **(Issue #1193)**
 
-1. Reserve/deploy the Vercel project URL.
-2. Configure that exact origin as Render `FRONTEND_URL`, then deploy Render.
-3. Put the Render URL plus `/api` into Vercel `NEXT_PUBLIC_API_URL` and redeploy.
-4. Run the smoke command and the browser checklist in `EVIDENCE.md`.
+_Short, verifiable path from clone to a passing focused test._
 
-**Note:** Free-tier / in-memory means cold starts and process restarts clear all invoices. Fine for a short demo; document this for reviewers.
+### Prerequisites
+
+| Item | Check |
+|------|-------|
+| Node.js 18+ installed (`node -v`) | |
+| `npm` available (`npm -v`) | |
+| Freighter browser extension installed (for testnet payments) | |
+| Docker (optional, for indexer/redis containers) | |
+
+### Dependency Installation
+
+From the repository root:
+
+```bash
+# Backend
+cd backend
+npm ci
+
+# Frontend
+cd frontend
+npm ci
+```
+
+### Environment Files
+
+Copy the template files and adjust as needed:
+
+```bash
+# Backend — create .env from example (local MVP)
+cp backend/env.mvp.example .env
+
+# Frontend — create .env.local for local development
+cp frontend/env.mvp.local .env.local
+```
+
+Verify the key variables match the tables in the **Supported Deployment Environments** section above.
+
+### Local Servers
+
+Start the backend and frontend (two terminals):
+
+```bash
+# Terminal 1 — Backend (local MVP)
+cd backend
+npm run dev:mvp
+
+# Terminal 2 — Frontend
+cd frontend
+npm run dev
+```
+
+The app should be available at `http://localhost:3000`.
+
+### Seed Data (optional, for Postgres persistence)
+
+```bash
+# From the backend directory
+cd backend
+npm run db:seed   # sample invoices for two demo wallets
+```
+
+### Focused Smoke Tests
+
+#### Run one backend test
+
+```bash
+cd backend
+npm test
+```
+
+#### Run one frontend test
+
+```bash
+cd frontend
+npm test
+```
+
+### Diagnostics (verify your setup)
+
+```bash
+# From backend directory
+npm run diagnostics
+
+# Or from repository root
+npx tsx scripts/diagnostics.ts
+```
+
+This read-only check validates Node.js engine, project structure, environment configuration, storage layer state, Stellar Horizon gateway, dependencies, and local environment wiring.
+
+---
+
+### Supported Deployment Environments
+
+_The table below documents the four supported deployment environments: **local development**, **testnet rehearsal**, **staging**, and **production**._
+
+_(See the full environment matrix in the README above.)_
+
+### Stellar Network Configuration Checklist
+
+- `STELLAR_NETWORK` must be one of `TESTNET` or `PUBLIC` (validated in `backend/src/config/stellar.ts` and `env-validator.ts`).
+- `STELLAR_HORIZON_URL` auto-resolves based on `STELLAR_NETWORK` if not explicitly set:
+  - `TESTNET` → `https://horizon-testnet.stellar.org`
+  - `PUBLIC` → `https://horizon.stellar.org`
+- Plaintext HTTP Horizon URLs are only allowed for loopback addresses (`localhost`/`127.0.0.1`). Production deployments must use HTTPS.
+- `NETWORK_PASSPHRASE` is derived automatically: `Test SDF Network ; September 2015` for TESTNET, `Public Global Stellar Network ; September 2015` for PUBLIC.
+
+---
+
+### Postgres persistence (optional)
+
+Use this path when invoices must survive a backend restart. Identity is still the connected Freighter wallet: every invoice is stored under its `seller_public_key`, and list/stats endpoints only return the requesting wallet's invoices.
+
+#### 1) Point the backend at a database
+
+In `backend/.env` (template: `backend/env.example.txt`):
+
+```
+DATABASE_URL=postgresql://user:password@localhost:5432/stellar_invoices
+```
+
+`SELLER_PUBLIC_KEY` / `SELLER_SECRET_KEY` are **optional**. They are only used by the single-account Horizon payment monitor; without them the server starts in wallet-scoped mode and the monitor stays off.
+
+#### 2) Migrate and seed
+
+```bash
+cd backend
+npm run db:migrate   # applies db/schema.sql (idempotent, safe to re-run)
+npm run db:seed      # optional: sample invoices for two demo wallets
+```
+
+- `db/schema.sql` — invoices, transactions, payment_events, `invoice_stats` view. Re-running it also drops the legacy `users` table and `invoices.user_id` column from older databases.
+- `db/seed.sql` — invoices for two demo seller wallets so wallet scoping is visible locally. Swap a seed `seller_public_key` for your own Freighter address to see the rows in your dashboard.
+- Runners: `backend/src/db/migrate.ts`, `backend/src/db/seed.ts`.
+
+#### 3) Run the Postgres backend
+
+```bash
+cd backend
+npm run dev          # src/server.ts (Postgres) instead of dev:mvp (in-memory)
+```
+
+The dashboard sends the connected wallet on every call: `GET /api/invoices?sellerPublicKey=G...` (cursor-paginated) and `GET /api/invoices/stats?sellerPublicKey=G...` both return `400` when the seller key is missing.
+
+#### 4) Tests
+
+```bash
+cd backend
+npm test                                                          # unit + scoping + parity tests (no DB)
+DATABASE_URL=postgresql://user:password@localhost:5432/quittance_test npm test   # adds the Postgres integration test
+```
+
+The integration test applies the schema, runs the seed twice to check idempotency, and writes rows covering create, list, status filter, pagination, verify (markAsPaid with all payer fields), expiry-time guard, cancel once-only, markExpiredInvoices lazy transition, and the PostgresInvoiceStorage adapter end to end.
+
+---
+
+### Deploy frontend (Vercel)
+
+1. Create/import the project in Vercel and set **Root Directory** to `frontend`.
+2. Keep the Next.js preset; `frontend/vercel.json` uses `npm ci`, builds `.next`, and applies the public security headers.
+3. Add these variables to **Production** (and Preview when preview deploys should call the API):
+
+| Variable | Example |
+|----------|---------|
+| `NEXT_PUBLIC_API_URL` | `https://YOUR-API-HOST/api` |
+| `NEXT_PUBLIC_STELLAR_NETWORK` | `TESTNET` |
+| `NEXT_PUBLIC_HORIZON_URL` | `https://horizon-testnet.stellar.org` |
+| `NEXT_PUBLIC_APP_URL` | `https://YOUR-APP.vercel.app` |
+| `NEXT_PUBLIC_USE_MOCK` | `false` |
+
+4. Run `npm run deploy:check` locally with the same variables before deploying.
+5. Deploy. A missing/invalid production API URL fails closed in the UI with an explicit configuration warning; it never falls back to a visitor's localhost.
+
+Templates: `frontend/env.example.txt`, `frontend/env.mvp.local`.
+
+---
+
+### Deploy backend MVP (Render)
+
+Recommended host for `server-mvp.ts` (in-memory). `backend/vercel.json` now has an optional serverless MVP entrypoint, but Render is the documented demo path because it exposes normal liveness/readiness checks and predictable logs.
+
+#### Manual Web Service
+
+1. Create a **Web Service** on [Render](https://render.com) from this repo.
+2. **Root Directory:** `backend`
+3. **Build:** `npm ci && npm run build`
+4. **Start:** `npm run start:mvp:prod`
+5. Health check path: `/api/ready` (`/api/health` remains liveness)
+6. Environment variables:
+
+| Variable | Value |
+|----------|-------|
+| `NODE_ENV` | `production` |
+| `STELLAR_NETWORK` | `TESTNET` |
+| `STELLAR_HORIZON_URL` | `https://horizon-testnet.stellar.org` |
+| `FRONTEND_URL` | `https://YOUR-APP.vercel.app` (exact frontend origin) |
+| `FRONTEND_URLS` | Optional comma-separated preview/custom origins |
+| `ALLOW_SIMULATE` | `false` |
+
+`PORT` is set by Render automatically.
+
+#### Blueprint (optional)
+
+`backend/render.yaml` is a complete Blueprint for this path. Set the unsynced `FRONTEND_URL` value in Render; origins are exact and wildcards are rejected.
+
+#### After API is live
+
+1. Copy the public API URL (e.g. `https://quittance-api.onrender.com`).
+2. Set frontend `NEXT_PUBLIC_API_URL` to `https://…/api` and redeploy Vercel.
+3. Confirm CORS: browser call from the Vercel origin to `/api/health` succeeds.
+4. Confirm `GET /api/ready` returns HTTP 200 with `ready: true`.
+5. Run the deployed create/read round-trip:
+
+```bash
+DEPLOY_API_URL=https://YOUR-API-HOST/api node scripts/deploy-smoke.mjs
+```
+
+The smoke command creates one tiny in-memory XLM invoice, reads it back, and checks health/readiness. It never simulates or submits a Stellar payment.
 
 Env template: `backend/env.mvp.example`.
 
+**Note:** Free-tier / in-memory means cold starts and process restarts clear all invoices. Fine for a short demo; document this for reviewers.
+
 ---
+
+### Environment Matrix Summary
+
+| Environment | Network | RPC (Horizon) | Database | Redis | Contract IDs | Signing Mode | Data Retention |
+|-------------|---------|---------------|----------|-------|--------------|--------------|----------------|
+| Local Dev | TESTNET | testnet Horizon | – (in-memory) | – (in-memory) | N/A | in-memory MVP | clears on restart |
+| Testnet Rehearsal | TESTNET | testnet Horizon | – (in-memory) | – (in-memory) | N/A | in-memory MVP | clears on restart |
+| Staging | TESTNET | testnet Horizon | PostgreSQL | Redis | `db/seed.sql` | PostgreSQL-backed | persisted |
+| Production | TESTNET or PUBLIC | production Horizon | PostgreSQL | Redis | production DB | PostgreSQL-backed | persisted |
+
+---
+
+## Quick start (local MVP)
+
+Follow these steps from a fresh clone. Use **two terminals** so the backend and frontend can run at the same time.
+
+```bash
+git clone https://github.com/Elcare-care/elcare-care-app.git
+cd elcare-care-app
+```
 
 ### Asset and verification contracts
 
